@@ -4,7 +4,6 @@
 # - *arr stack
 # - Define the SMB/network storage mount situation
 
-version: "3.8"
 services:
   gluetun:
     image: qmcgaw/gluetun:latest
@@ -18,9 +17,11 @@ services:
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
     ports:
-      - 8080:8080
-      - 6881:6881
-      - 6881:6881/udp
+      - 8080:8080       # qBittorrent WebUI
+      - 6881:6881       # qBittorrent torrenting
+      - 6881:6881/udp   
+      - 8081:80         # Heimdall HTTP
+      - 8443:443        # Heimdall HTTPS
     restart: always
 
   qbittorrent:
@@ -39,3 +40,17 @@ services:
       gluetun:
         condition: service_healthy
 
+         heimdall:
+           image: lscr.io/linuxserver/heimdall:latest
+           container_name: heimdall
+           network_mode: "service:gluetun"
+           depends_on:
+             gluetun:
+               condition: service_healthy
+           environment:
+             - PUID=1000
+             - PGID=1000
+             - TZ=America/Toronto
+           volumes:
+             - ./docker/appdata/heimdall:/config
+           restart: unless-stopped
