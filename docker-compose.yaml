@@ -1,27 +1,27 @@
+# NOTES:
+# - Keep app configuration/databases on local storage and use SMB mounts strictly for bulk media or files
 # TODO:
-# - Heimdall (management)
-# - Caddy/Reverse Proxy with TLS & Tailnet configuration
 # - *arr stack
-# - Define the SMB/network storage mount situation
 
 services:
   gluetun:
     image: qmcgaw/gluetun:latest
+    networks:
+      - media
     cap_add:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
     volumes:
-      - ./wg0.conf:/gluetun/wireguard/wg0.conf:ro
+      - ${CONFIG_PATH}/gluetun/wg0.conf:/gluetun/wireguard/wg0.conf:ro
     environment:
+      - FIREWALL_INPUT_PORTS=8080
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
     ports:
       - 8080:8080       # qBittorrent WebUI
       - 6881:6881       # qBittorrent torrenting
       - 6881:6881/udp   
-      - 8081:80         # Heimdall HTTP
-      - 8443:443        # Heimdall HTTPS
     restart: always
 
   qbittorrent:
@@ -34,23 +34,22 @@ services:
       - TZ=America/Toronto
       - WEBUI_PORT=8080
     volumes:
-      - ./docker/appdata/qbittorrent:/config
-      - ./data/torrents:/data/torrents
+      - ${APPDATA_PATH}/qbittorrent:/config
+      - ${MEDIA_PATH}/torrents:/data/torrents
     depends_on:
       gluetun:
         condition: service_healthy
 
-         heimdall:
-           image: lscr.io/linuxserver/heimdall:latest
-           container_name: heimdall
-           network_mode: "service:gluetun"
-           depends_on:
-             gluetun:
-               condition: service_healthy
-           environment:
-             - PUID=1000
-             - PGID=1000
-             - TZ=America/Toronto
-           volumes:
-             - ./docker/appdata/heimdall:/config
-           restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+    networks:
+      - media
+    volumes:
+      - ${CONFIG_PATH}/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CONFIG_PATH}/caddy/index.html:/srv/index.html:ro
+
+networks:
+  media:
+    driver: bridge
