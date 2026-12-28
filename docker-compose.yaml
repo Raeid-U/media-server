@@ -24,11 +24,12 @@ services:
       - 6881:6881       # qBittorrent torrenting
       - 6881:6881/udp   
       - 7878:7878       # radarr WebUI
+      - 8989:8989       # sonarr WebUI
     restart: always
 
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
-    container_name: media-desk-qbittorrent
+    container_name: media-desk_qbittorrent
     network_mode: "service:gluetun"
     environment:
       - PUID=1000
@@ -42,9 +43,27 @@ services:
       gluetun:
         condition: service_healthy
 
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: media-desk_sonarr
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Toronto
+      - SONARR__SERVER__ALLOWEDHOSTS=${ALLOWED_HOSTS}
+      - SONARR__SERVER__URLBASE=/sonarr/
+    volumes:
+      - ${APPDATA_PATH}/sonarr:/config
+      - ${MEDIA_PATH}/tvseries:/tv 
+      - ${MEDIA_PATH}/torrents:/downloads 
+    depends_on: 
+      gluetun:
+        condition: service_healthy
+
   radarr:
     image: lscr.io/linuxserver/radarr:latest
-    container_name: media-desk-radarr
+    container_name: media-desk_radarr
     network_mode: "service:gluetun"
     environment:
       - PUID=1000
@@ -55,14 +74,14 @@ services:
     volumes:
       - ${APPDATA_PATH}/radarr:/config
       - ${MEDIA_PATH}/movies:/movies 
-      - ${MEDIA_PATH}/qbittorrent:/downloads
+      - ${MEDIA_PATH}/torrents:/downloads
     depends_on:
       gluetun:
         condition: service_healthy
 
   caddy:
     image: caddy:2-alpine
-    container_name: media-desk-caddy
+    container_name: media-desk_caddy
     ports:
       - "80:80"
     networks:
