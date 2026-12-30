@@ -16,7 +16,7 @@ services:
     volumes:
       - ${CONFIG_PATH}/gluetun/wg0.conf:/gluetun/wireguard/wg0.conf:ro
     environment:
-      - FIREWALL_INPUT_PORTS=8080
+      - FIREWALL_INPUT_PORTS=8080,7878,8989,9696,3579
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
     ports:
@@ -26,6 +26,7 @@ services:
       - 7878:7878       # radarr WebUI
       - 8989:8989       # sonarr WebUI
       - 9696:9696       # prowlarr WebUI
+      - 3579:3579       # ombi WebUI
     restart: always
 
   qbittorrent:
@@ -33,9 +34,10 @@ services:
     container_name: media-desk_qbittorrent
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Toronto
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Toronto}
+      - UMASK=002
       - WEBUI_PORT=8080
     volumes:
       - ${APPDATA_PATH}/qbittorrent:/config
@@ -49,15 +51,15 @@ services:
     container_name: media-desk_sonarr
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Toronto
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Toronto}
+      - UMASK=002
       - SONARR__SERVER__ALLOWEDHOSTS=${ALLOWED_HOSTS}
       - SONARR__SERVER__URLBASE=/sonarr/
     volumes:
       - ${APPDATA_PATH}/sonarr:/config
-      - ${MEDIA_PATH}/tvseries:/tv 
-      - ${MEDIA_PATH}/torrents:/downloads 
+      - ${MEDIA_PATH}:/data
     depends_on: 
       gluetun:
         condition: service_healthy
@@ -67,15 +69,15 @@ services:
     container_name: media-desk_radarr
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Toronto
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Toronto}
+      - UMASK=002
       - RADARR__SERVER__ALLOWEDHOSTS=${ALLOWED_HOSTS}
       - RADARR__SERVER__URLBASE=/radarr/
     volumes:
       - ${APPDATA_PATH}/radarr:/config
-      - ${MEDIA_PATH}/movies:/movies 
-      - ${MEDIA_PATH}/torrents:/downloads
+      - ${MEDIA_PATH}:/data
     depends_on:
       gluetun:
         condition: service_healthy
@@ -85,9 +87,10 @@ services:
     container_name: media-desk_prowlarr
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Toronto
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Toronto}
+      - UMASK=002
       - PROWLARR__SERVER__ALLOWEDHOSTS=${ALLOWED_HOSTS}
       - PROWLARR__SERVER__URLBASE=/prowlarr/
     volumes:
@@ -96,6 +99,22 @@ services:
       gluetun:
         condition: service_healthy
 
+  ombi:
+    image: lscr.io/linuxserver/ombi:latest
+    container_name: media-desk_ombi
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Toronto}
+      - UMASK=002
+      - BASE_URL=/ombi
+    volumes:
+      - ${APPDATA_PATH}/ombi:/config
+    depends_on:
+      gluetun:
+        condition: service_healthy
+  
   caddy:
     image: caddy:2-alpine
     container_name: media-desk_caddy
